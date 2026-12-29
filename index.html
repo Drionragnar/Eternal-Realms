@@ -113,22 +113,59 @@ box('sword crossguard',swordPivot,.42,.07,.11,gold,0,-.02,.08);
 const grip=box('sword grip',swordPivot,.11,.25,.11,darkSteel,0,-.98,.08);
 body.position.y=0;
 function setLocomotion(next){locomotion=next}
+function findRigNode(skeleton,needle){
+ const bone=skeleton?.bones?.find(b=>b.name.toLowerCase().includes(needle.toLowerCase()));
+ return bone?(bone.getTransformNode?.()||bone):null;
+}
+function retargetGroup(sourceGroup,targetSkeleton,label){
+ if(!sourceGroup||!targetSkeleton)return null;
+ const targets=new Map();
+ targetSkeleton.bones.forEach(b=>{const node=b.getTransformNode?.()||b;targets.set(b.name.toLowerCase(),node);if(node?.name)targets.set(node.name.toLowerCase(),node)});
+ const group=new BABYLON.AnimationGroup('hero_'+label,scene);
+ sourceGroup.targetedAnimations.forEach(track=>{
+  const targetName=(track.target?.name||'').toLowerCase();
+  const target=targets.get(targetName);
+  if(target)group.addTargetedAnimation(track.animation.clone(),target);
+ });
+ return group.targetedAnimations.length?group:null;
+}
+function createHeroWalk(skeleton){
+ const group=new BABYLON.AnimationGroup('hero_walk_cycle',scene),fps=30;
+ const tracks=[['leftupleg',.52],['rightupleg',-.52],['leftarm',-.28],['rightarm',.28]];
+ tracks.forEach(([part,amplitude])=>{
+  const target=findRigNode(skeleton,part);if(!target)return;
+  const anim=new BABYLON.Animation('walk_'+part,'rotation.x',fps,BABYLON.Animation.ANIMATIONTYPE_FLOAT,BABYLON.Animation.ANIMATIONLOOPMODE_CYCLE);
+  anim.setKeys([{frame:0,value:0},{frame:15,value:amplitude},{frame:30,value:0},{frame:45,value:-amplitude},{frame:60,value:0}]);
+  group.addTargetedAnimation(anim,target);
+ });
+ return group.targetedAnimations.length?group:null;
+}
 async function loadHumanoid(){
  try{
-  const result=await BABYLON.SceneLoader.ImportMeshAsync('', 'https://threejs.org/examples/models/gltf/', 'Soldier.glb', scene);
-  const root=result.meshes.find(m=>m.name==='Root')||result.meshes[0];
-  root.parent=player;root.position.set(0,0,0);root.scaling.setAll(1.05);playerModel=root;
+  const result=await BABYLON.SceneLoader.ImportMeshAsync('', 'https://vibeassets.io/download/', 'lvj49vzlzd', scene);
+  const root=result.transformNodes?.find(n=>!n.parent)||result.meshes.find(m=>!m.parent)||result.meshes[0];
+  if(!root)throw new Error('Das GLB enthält keinen Szenen-Root');
+  root.parent=player;root.position.set(0,0,0);root.scaling.setAll(1);playerModel=root;
+  result.meshes.filter(m=>m.getTotalVertices()>0).forEach(m=>{m.receiveShadows=true;addShadow(m)});
+  const heroSkeleton=result.skeletons?.[0];
+  if(!heroSkeleton)throw new Error('Das Heldenmodell besitzt kein erkanntes Skelett');
   body.setEnabled(false);
-  result.meshes.forEach(m=>{if(m!==root&&m.getTotalVertices()>0)addShadow(m)});
-  const groups=result.animationGroups||[];
-  const idle=groups.find(g=>/idle/i.test(g.name));
-  const walk=groups.find(g=>/walk/i.test(g.name));
-  const run=groups.find(g=>/run/i.test(g.name));
-  const attack=groups.find(g=>/attack|slash|sword|punch/i.test(g.name));
-  playerAnimations={idle,walk,run};modelAttackGroup=attack;
-  if(idle){idle.start(true);locomotion='idle'}
-  toast('Humanoides 3D-Modell geladen');
- }catch(err){console.error('Humanoid model could not load',err);toast('3D-Modell konnte nicht geladen werden – Platzhalter bleibt sichtbar')}
+  toast('Rittermodell geladen · Animationen werden verbunden');
+  try{
+   const motion=await BABYLON.SceneLoader.ImportMeshAsync('', 'https://vibeassets.io/download/', 'k6bdm27lba', scene);
+   motion.meshes.forEach(m=>m.setEnabled(false));
+   const idleSource=motion.animationGroups?.find(g=>/idle/i.test(g.name));
+   const attackSource=motion.animationGroups?.find(g=>/attack/i.test(g.name));
+   const idle=retargetGroup(idleSource,heroSkeleton,'idle');
+   modelAttackGroup=retargetGroup(attackSource,heroSkeleton,'heavy_attack');
+   const walk=createHeroWalk(heroSkeleton);
+   playerAnimations={idle,walk,run:walk};
+   if(idle){idle.start(true);locomotion='idle'}
+   motion.meshes.forEach(m=>m.dispose(false,true));
+   motion.skeletons?.forEach(sk=>sk.dispose());
+  }catch(animationError){console.warn('Animation retarget fallback',animationError);playerAnimations={idle:null,walk:createHeroWalk(heroSkeleton),run:null}}
+  toast('Hauptfigur bereit · Gothic-Ritter · 3D-Rig aktiv');
+ }catch(err){console.error('Hero model could not load',err);toast('Hauptfigur konnte nicht geladen werden – Platzhalter bleibt sichtbar')}
 }
 loadHumanoid();
 function playAttackAnimation(){attackStart=performance.now();attackUntil=attackStart+650;if(modelAttackGroup){modelAttackGroup.start(false,1,modelAttackGroup.from,modelAttackGroup.to,false)}else if(playerModel){playerModel.rotation.x=-.12;setTimeout(()=>{if(playerModel)playerModel.rotation.x=0},180)}toast('Wuchtschlag')}
@@ -163,7 +200,7 @@ if(wolves.every(w=>!w.alive)&&now-lastRespawn>respawnDelay){
  for(let i=0;i<2;i++){const p=spots[Math.floor(Math.random()*spots.length)];wolves.push(createWolf(p[0]+(Math.random()-.5)*2,p[1]+(Math.random()-.5)*2))}
  lastRespawn=now;toast('Neue Waldwölfe sind im Gebiet aufgetaucht!');
 }
-if(playerModel){const next=locomotion==='idle'?playerAnimations.idle:(locomotion==='run'?playerAnimations.run:playerAnimations.walk);if(next&&!next.isPlaying){Object.values(playerAnimations).filter(Boolean).forEach(g=>{if(g!==next)g.stop()});next.start(true)}}
+if(playerModel){const next=now<attackUntil?null:(locomotion==='idle'?playerAnimations.idle:(locomotion==='run'?playerAnimations.run:playerAnimations.walk));if(next&&!next.isPlaying){Object.values(playerAnimations).filter(Boolean).forEach(g=>{if(g!==next&&g.isPlaying)g.stop()});next.start(true)}}
 wolves.forEach(w=>{if(!w.alive)return;let delta=player.position.subtract(w.root.position);delta.y=0;let dist=delta.length();if(dist<12&&dist>1.45){delta.normalize();w.root.position.addInPlace(delta.scale(1.55*dt));w.root.rotation.y=Math.atan2(delta.x,delta.z)}else if(dist<=1.45&&now-w.attack>1450){w.attack=now;playerHp=Math.max(0,playerHp-7);document.getElementById('hpbar').style.width=playerHp+'%';toast('Du wirst getroffen!');if(playerHp<=0){playerHp=100;player.position.set(0,terrainHeight(0,0),0);toast('Du bist gefallen – zurück zum Start')}}});updateTarget()});
 engine.runRenderLoop(()=>scene.render());window.addEventListener('resize',()=>engine.resize());
 })();
