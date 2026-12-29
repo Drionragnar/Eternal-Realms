@@ -10,8 +10,8 @@
 <body>
 <canvas id="renderCanvas"></canvas>
 <div id="hud">
- <div class="brand panel"><strong>ETERNAL REALMS</strong><small>3D VERTICAL SLICE · PROTOTYPE 0.3</small></div>
- <div class="status panel"><div class="name">Ritter · Stufe 10</div><div class="small">LEBEN</div><div class="bar"><i id="hpbar"></i></div><div class="small">MANA</div><div class="bar mana"><i></i></div><div class="small">Grünwald · Gebietsstufe 1–10</div></div>
+ <div class="brand panel"><strong>ETERNAL REALMS</strong><small>3D VERTICAL SLICE · FOREST BUILD 0.4</small></div>
+ <div class="status panel"><div class="name">Ritter · Stufe 10</div><div class="small">LEBEN</div><div class="bar"><i id="hpbar"></i></div><div class="small">MANA</div><div class="bar mana"><i></i></div><div class="small">Grünwald · Tiefwald · Gebietsstufe 1–10</div></div>
  <div id="target" class="target panel"><b id="targetName">Waldwolf</b><div class="bar"><i id="enemybar" style="background:#9e4036;width:100%"></i></div></div>
  <div class="quest panel"><h3>◇ Aktuelles Ziel</h3><p>Untersuche den Waldweg.<br><b>Besiege einen Waldwolf</b></p></div>
  <div class="hint" id="hint">WASD bewegen · S rückwärts · Rechtsklick halten + Maus bewegen: Kamera drehen · Gegner anklicken: anvisieren · Linksklick: angreifen</div>
@@ -24,21 +24,72 @@
 <script>
 (async()=>{
 const canvas=document.getElementById('renderCanvas');const engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true});
-const scene=new BABYLON.Scene(engine);scene.clearColor=new BABYLON.Color4(.055,.075,.062,1);scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogDensity=.012;scene.fogColor=new BABYLON.Color3(.16,.20,.16);
-const camera=new BABYLON.ArcRotateCamera('orbit',-Math.PI/2,1.08,13,playerTarget(),scene);camera.lowerRadiusLimit=8;camera.upperRadiusLimit=19;camera.lowerBetaLimit=.48;camera.upperBetaLimit=1.38;camera.wheelPrecision=45;camera.panningSensibility=0;camera.angularSensibilityX=850;camera.angularSensibilityY=950;camera.fov=.78;camera.attachControl(canvas,true);camera.inputs.attached.pointers.buttons=[2];scene.activeCamera=camera;function playerTarget(){return new BABYLON.Vector3(0,1.1,0)}
-const hemi=new BABYLON.HemisphericLight('sky',new BABYLON.Vector3(0,1,0),scene);hemi.intensity=.78;hemi.groundColor=new BABYLON.Color3(.18,.16,.12);
-const sun=new BABYLON.DirectionalLight('sun',new BABYLON.Vector3(-.5,-1,.35),scene);sun.position=new BABYLON.Vector3(15,25,-12);sun.intensity=1.15;
-const shadow=new BABYLON.ShadowGenerator(1024,sun);shadow.useBlurExponentialShadowMap=true;shadow.blurKernel=24;
-const mat=(name,color,rough=.8)=>{let m=new BABYLON.StandardMaterial(name,scene);m.diffuseColor=BABYLON.Color3.FromHexString(color);m.specularColor=new BABYLON.Color3(.12,.12,.12);m.specularPower=(1-rough)*80;return m};
-const groundMat=mat('moss earth','#344333'),stone=mat('old stone','#66675b'),bark=mat('bark','#49382b'),leaf=mat('deep foliage','#263f2d'),leaf2=mat('foliage','#3b5637'),steel=mat('steel','#8a9694',.35),darkSteel=mat('dark steel','#3d4849',.4),gold=mat('brass','#b18a4a',.35),cloth=mat('tabard','#344a42'),skin=mat('skin','#a77c5c'),wolfFur=mat('wolf fur','#77766a'),wolfDark=mat('wolf shadow','#494b47'),eye=mat('eye','#d6a64c',.2);
-const ground=BABYLON.MeshBuilder.CreateGround('forest floor',{width:100,height:100,subdivisions:24},scene);ground.material=groundMat;ground.receiveShadows=true;
-for(let i=0;i<45;i++){let x=(Math.random()-.5)*70,z=(Math.random()-.5)*70;let patch=BABYLON.MeshBuilder.CreateDisc('moss patch',{radius:1+Math.random()*2,tessellation:12},scene);patch.rotation.x=Math.PI/2;patch.position.set(x,.012,z);patch.scaling.y=.5;patch.material=i%2?leaf:groundMat;}
+const scene=new BABYLON.Scene(engine);
+scene.clearColor=new BABYLON.Color4(.035,.052,.045,1);
+scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;
+scene.fogDensity=.019;
+scene.fogColor=new BABYLON.Color3(.105,.145,.112);
+scene.imageProcessingConfiguration.toneMappingEnabled=true;
+scene.imageProcessingConfiguration.toneMappingType=BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
+scene.imageProcessingConfiguration.exposure=1.12;
+scene.imageProcessingConfiguration.contrast=1.18;
+const camera=new BABYLON.ArcRotateCamera('orbit',-Math.PI/2,1.02,13,playerTarget(),scene);
+camera.lowerRadiusLimit=8;camera.upperRadiusLimit=20;camera.lowerBetaLimit=.48;camera.upperBetaLimit=1.34;
+camera.wheelPrecision=42;camera.panningSensibility=0;camera.angularSensibilityX=780;camera.angularSensibilityY=900;camera.fov=.76;
+camera.attachControl(canvas,true);camera.inputs.attached.pointers.buttons=[2];scene.activeCamera=camera;
+function playerTarget(){return new BABYLON.Vector3(0,1.1,0)}
+const hemi=new BABYLON.HemisphericLight('canopy ambient',new BABYLON.Vector3(0,1,0),scene);
+hemi.intensity=.48;hemi.diffuse=new BABYLON.Color3(.62,.72,.62);hemi.groundColor=new BABYLON.Color3(.12,.105,.075);
+const sun=new BABYLON.DirectionalLight('filtered forest sun',new BABYLON.Vector3(-.42,-1,.28),scene);
+sun.position=new BABYLON.Vector3(18,28,-14);sun.intensity=1.55;sun.diffuse=new BABYLON.Color3(.92,.83,.62);
+const shadow=new BABYLON.ShadowGenerator(2048,sun);shadow.useBlurExponentialShadowMap=true;shadow.blurKernel=28;shadow.bias=.0005;shadow.normalBias=.025;
+const mat=(name,color,rough=.8)=>{let m=new BABYLON.StandardMaterial(name,scene);m.diffuseColor=BABYLON.Color3.FromHexString(color);m.specularColor=new BABYLON.Color3(.07,.075,.065);m.specularPower=(1-rough)*80;return m};
+const groundMat=mat('leaf litter earth','#5b5940'),stone=mat('weathered moss stone','#596052'),bark=mat('wet dark bark','#382d23'),leaf=mat('deep spruce canopy','#172c22'),leaf2=mat('fern green canopy','#2c4931'),steel=mat('steel','#8a9694',.35),darkSteel=mat('dark steel','#3d4849',.4),gold=mat('brass','#b18a4a',.35),cloth=mat('tabard','#344a42'),skin=mat('skin','#a77c5c'),wolfFur=mat('wolf fur','#77766a'),wolfDark=mat('wolf shadow','#494b47'),eye=mat('eye','#d6a64c',.2);
 const addShadow=m=>shadow.addShadowCaster(m);
-function tree(x,z,s=1){let trunk=BABYLON.MeshBuilder.CreateCylinder('tree trunk',{height:3.2*s,diameterTop:.32*s,diameterBottom:.58*s,tessellation:7},scene);trunk.position.set(x,1.6*s,z);trunk.material=bark;addShadow(trunk);for(let j=0;j<3;j++){let crown=BABYLON.MeshBuilder.CreateSphere('tree canopy',{diameter:2.8*s*(1-j*.16),segments:7},scene);crown.position.set(x+(Math.random()-.5)*.4*s,(3.1+j*.65)*s,z+(Math.random()-.5)*.35*s);crown.scaling.y=1.15;crown.material=j===1?leaf2:leaf;addShadow(crown)}}
-for(let i=0;i<75;i++){let a=Math.random()*Math.PI*2,r=11+Math.random()*31;tree(Math.cos(a)*r,Math.sin(a)*r,.75+Math.random()*.75)}
-for(let i=0;i<9;i++){let p=BABYLON.MeshBuilder.CreateBox('ruin stone',{width:1.2+Math.random()*1.8,height:.7+Math.random()*2.2,depth:1.1},scene);p.position.set(13+Math.random()*8,.4+Math.random(),8+Math.random()*8);p.rotation.y=Math.random()*.5;p.material=stone;addShadow(p)}
-for(let i=0;i<35;i++){let rock=BABYLON.MeshBuilder.CreatePolyhedron('forest rock',{type:1,size:.35+Math.random()*.7},scene);rock.position.set((Math.random()-.5)*65,.2,(Math.random()-.5)*65);rock.material=stone;rock.scaling.y=.5;addShadow(rock)}
-const player=new BABYLON.TransformNode('player',scene);player.position.set(0,0,0);camera.target.copyFrom(player.position.add(new BABYLON.Vector3(0,1.1,0)));canvas.addEventListener('contextmenu',e=>e.preventDefault());
+function terrainHeight(x,z){return .18*Math.sin(x*.19+z*.11)+.13*Math.cos(z*.23-x*.08)+.06*Math.sin(x*.55)*Math.cos(z*.42)}
+const ground=BABYLON.MeshBuilder.CreateGround('uneven forest floor',{width:150,height:150,subdivisions:100},scene);
+const groundPositions=ground.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+for(let i=0;i<groundPositions.length;i+=3){groundPositions[i+1]=terrainHeight(groundPositions[i],groundPositions[i+2]);}
+ground.updateVerticesData(BABYLON.VertexBuffer.PositionKind,groundPositions);
+const groundNormals=[];BABYLON.VertexData.ComputeNormals(groundPositions,ground.getIndices(),groundNormals);
+ground.updateVerticesData(BABYLON.VertexBuffer.NormalKind,groundNormals);ground.refreshBoundingInfo();
+const floorTexture=new BABYLON.DynamicTexture('forest floor texture',{width:512,height:512},scene,false);
+const ctx=floorTexture.getContext();ctx.fillStyle='#57533a';ctx.fillRect(0,0,512,512);
+for(let i=0;i<14500;i++){const x=Math.random()*512,y=Math.random()*512,r=.5+Math.random()*3;ctx.fillStyle=['rgba(23,34,22,.20)','rgba(126,105,66,.22)','rgba(170,153,108,.13)','rgba(15,24,17,.22)'][i%4];ctx.beginPath();ctx.ellipse(x,y,r*1.8,r,Math.random()*Math.PI,0,Math.PI*2);ctx.fill();}
+for(let i=0;i<650;i++){ctx.strokeStyle='rgba(92,75,47,.35)';ctx.lineWidth=1;ctx.beginPath();let x=Math.random()*512,y=Math.random()*512;ctx.moveTo(x,y);ctx.lineTo(x+2+Math.random()*7,y+1+Math.random()*4);ctx.stroke();}
+floorTexture.update();floorTexture.uScale=19;floorTexture.vScale=19;
+groundMat.diffuseTexture=floorTexture;groundMat.specularColor=new BABYLON.Color3(.025,.025,.02);ground.material=groundMat;ground.receiveShadows=true;
+function pathCenter(t){return {x:Math.sin(t*1.1)*2.1+Math.sin(t*2.7)*.55,z:-32+t*64}}
+const pathPoints=[];const pathWidths=[];
+for(let i=0;i<=100;i++){const t=i/100,p=pathCenter(t);pathPoints.push(new BABYLON.Vector3(p.x,terrainHeight(p.x,p.z)+.055,p.z));pathWidths.push(2.5+Math.sin(t*Math.PI)*.65);}
+const pathL=[],pathR=[];
+for(let i=0;i<pathPoints.length;i++){const p=pathPoints[i],prev=pathPoints[Math.max(0,i-1)],next=pathPoints[Math.min(pathPoints.length-1,i+1)];const tangent=next.subtract(prev).normalize(),side=new BABYLON.Vector3(-tangent.z,0,tangent.x);pathL.push(p.add(side.scale(pathWidths[i])));pathR.push(p.subtract(side.scale(pathWidths[i])));}
+const trail=BABYLON.MeshBuilder.CreateRibbon('winding muddy forest trail',{pathArray:[pathL,pathR],sideOrientation:BABYLON.Mesh.DOUBLESIDE},scene);
+const trailMat=mat('dark damp earth trail','#39382b');trailMat.diffuseTexture=floorTexture;trailMat.diffuseTexture.uScale=3;trailMat.diffuseTexture.vScale=14;trailMat.specularColor=new BABYLON.Color3(.015,.015,.012);trail.material=trailMat;trail.isPickable=false;
+function onTrail(x,z){const t=Math.max(0,Math.min(1,(z+32)/64)),p=pathCenter(t);return Math.abs(x-p.x)<4.4}
+function tree(x,z,s=1,type=0){
+ const h=(type===0?7.2:type===1?9.2:6.4)*s,rad=(type===1?.42:.34)*s;
+ const trunk=BABYLON.MeshBuilder.CreateCylinder('old forest trunk',{height:h,diameterTop:rad*.48,diameterBottom:rad*1.8,tessellation:9},scene);
+ trunk.position.set(x,h/2+terrainHeight(x,z),z);trunk.material=bark;trunk.rotation.z=(Math.random()-.5)*.07;addShadow(trunk);
+ for(let b=0;b<3;b++){const branch=BABYLON.MeshBuilder.CreateCylinder('heavy tree branch',{height:2.1*s,diameterTop:.07*s,diameterBottom:.19*s,tessellation:7},scene);branch.parent=trunk;branch.position.set((Math.random()-.5)*.55*s,h*.3+b*h*.18,0);branch.rotation.z=(Math.random()-.5)*1.25;branch.rotation.x=(Math.random()-.5)*.9;branch.material=bark;}
+ const crownCount=type===1?7:5;
+ for(let j=0;j<crownCount;j++){const crown=BABYLON.MeshBuilder.CreateSphere('layered forest canopy',{diameter:(type===1?3.2:3.8)*s*(1-j*.055),segments:10},scene);crown.position.set(x+(Math.random()-.5)*1.9*s,h*(.58+j*.075)+terrainHeight(x,z),z+(Math.random()-.5)*1.9*s);crown.scaling.set(1.05,.72+Math.random()*.32,1);crown.material=(j%3===0?leaf2:leaf);addShadow(crown);}
+}
+let forestSeed=0;
+for(let i=0;i<125;i++){let x,z,tries=0;do{x=(Math.random()-.5)*94;z=(Math.random()-.5)*94;tries++}while(onTrail(x,z)&&tries<12);if(Math.hypot(x,z)<7.5)continue;tree(x,z,.78+Math.random()*.65,Math.floor(Math.random()*3));}
+function shrub(x,z,s=1){for(let j=0;j<4;j++){const b=BABYLON.MeshBuilder.CreateSphere('undergrowth bush',{diameter:1.15*s,segments:9},scene);b.position.set(x+(Math.random()-.5)*.85*s,terrainHeight(x,z)+.48*s+(Math.random()-.5)*.2,z+(Math.random()-.5)*.85*s);b.scaling.y=.72;b.material=j%3===0?leaf2:leaf;b.isPickable=false;}}
+for(let i=0;i<95;i++){let x=(Math.random()-.5)*72,z=(Math.random()-.5)*72;if(!onTrail(x,z)&&Math.hypot(x,z)>4.8)shrub(x,z,.55+Math.random()*.9);}
+function fern(x,z,s=1){const baseY=terrainHeight(x,z)+.06;for(let j=0;j<7;j++){const a=j*Math.PI*2/7;const frond=BABYLON.MeshBuilder.CreateCylinder('fern frond',{height:1.05*s,diameterTop:.012*s,diameterBottom:.045*s,tessellation:5},scene);frond.position.set(x+Math.cos(a)*.3*s,baseY+.42*s,z+Math.sin(a)*.3*s);frond.rotation.z=Math.cos(a)*.82;frond.rotation.x=Math.sin(a)*.82;frond.material=leaf2;frond.isPickable=false;}}
+for(let i=0;i<80;i++){let x=(Math.random()-.5)*66,z=(Math.random()-.5)*66;if(!onTrail(x,z))fern(x,z,.55+Math.random()*.8);}
+for(let i=0;i<52;i++){let x=(Math.random()-.5)*75,z=(Math.random()-.5)*75;if(onTrail(x,z))continue;let rock=BABYLON.MeshBuilder.CreatePolyhedron('moss covered boulder',{type:1,size:.45+Math.random()*1.05},scene);rock.position.set(x,terrainHeight(x,z)+.28,z);rock.material=stone;rock.scaling.set(1.2,.65+Math.random()*.5,1);rock.rotation.set(Math.random()*.4,Math.random()*6,Math.random()*.3);addShadow(rock);}
+for(let i=0;i<14;i++){const x=(Math.random()-.5)*58,z=(Math.random()-.5)*58;if(onTrail(x,z))continue;const log=BABYLON.MeshBuilder.CreateCylinder('fallen mossy log',{height:2.6+Math.random()*2.2,diameter:.48+Math.random()*.35,tessellation:9},scene);log.position.set(x,terrainHeight(x,z)+.34,z);log.rotation.z=Math.PI/2+(Math.random()-.5)*.16;log.rotation.y=Math.random()*Math.PI;log.material=bark;addShadow(log);const moss=BABYLON.MeshBuilder.CreateSphere('log moss',{diameter:1.1,segments:8},scene);moss.parent=log;moss.position.set(0,.17,0);moss.scaling.set(1.5,.25,.6);moss.material=leaf2;}
+for(let i=0;i<24;i++){let x=(Math.random()-.5)*48,z=(Math.random()-.5)*48;if(onTrail(x,z))continue;const stem=BABYLON.MeshBuilder.CreateCylinder('forest mushroom stem',{height:.22,diameter:.08,tessellation:7},scene);stem.position.set(x,terrainHeight(x,z)+.11,z);stem.material=mat('mushroom stem '+i,'#b7aa8d');const cap=BABYLON.MeshBuilder.CreateSphere('mushroom cap',{diameter:.34,segments:8},scene);cap.position.set(x,terrainHeight(x,z)+.25,z);cap.scaling.y=.38;cap.material=mat('mushroom cap '+i,i%3===0?'#874638':'#786d4c');}
+for(let i=0;i<12;i++){let x=10+Math.random()*9,z=7+Math.random()*9;let p=BABYLON.MeshBuilder.CreateBox('ancient ruin stone',{width:1.2+Math.random()*1.8,height:.7+Math.random()*2.2,depth:1.1},scene);p.position.set(x,terrainHeight(x,z)+.5,z);p.rotation.y=Math.random()*.5;p.material=stone;addShadow(p);}
+const fireflies=[];
+const glowMat=new BABYLON.StandardMaterial('firefly glow',scene);glowMat.emissiveColor=new BABYLON.Color3(.55,.65,.25);glowMat.diffuseColor=new BABYLON.Color3(.2,.25,.08);glowMat.disableLighting=true;
+for(let i=0;i<28;i++){const f=BABYLON.MeshBuilder.CreateSphere('forest firefly',{diameter:.055+Math.random()*.035,segments:6},scene);f.position.set((Math.random()-.5)*42,.6+Math.random()*2.5,(Math.random()-.5)*42);f.material=glowMat;f.isPickable=false;fireflies.push({mesh:f,phase:Math.random()*6.28,base:f.position.clone()});}
+const player=new BABYLON.TransformNode('player',scene);player.position.set(0,terrainHeight(0,0),0);camera.target.copyFrom(player.position.add(new BABYLON.Vector3(0,1.1,0)));fireflies.forEach(f=>{f.mesh.position.x=f.base.x+Math.sin(now*.0007+f.phase)*.55;f.mesh.position.y=f.base.y+Math.sin(now*.0014+f.phase)*.28;f.mesh.position.z=f.base.z+Math.cos(now*.0008+f.phase)*.55;});canvas.addEventListener('contextmenu',e=>e.preventDefault());
+player.position.set(0,0,0);camera.target.copyFrom(player.position.add(new BABYLON.Vector3(0,1.1,0)));canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function box(name,parent,w,h,d,material,x,y,z){let m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.parent=parent;m.position.set(x,y,z);m.material=material;addShadow(m);return m}
 function sphere(name,parent,diam,material,x,y,z){let m=BABYLON.MeshBuilder.CreateSphere(name,{diameter:diam,segments:12},scene);m.parent=parent;m.position.set(x,y,z);m.material=material;addShadow(m);return m}
 let playerModel=null,playerAnimations=[],locomotion='idle',attackUntil=0,attackStart=0,modelAttackGroup=null;
@@ -105,7 +156,7 @@ canvas.addEventListener('pointerdown',e=>{if(e.button!==0||document.getElementBy
 function updateTarget(){wolves.forEach(w=>{if(w.ring)w.ring.isVisible=!!(selected===w&&w.alive)});if(!selected||!selected.alive){document.getElementById('target').style.display='none';return}document.getElementById('target').style.display='block';document.getElementById('enemybar').style.width=(selected.hp/selected.maxHp*100)+'%'}
 function attack(){if(!selected||!selected.alive)return;let d=BABYLON.Vector3.Distance(player.position,selected.root.position);if(d>4.1){toast('Zu weit entfernt');return}lastAttack=performance.now();player.rotation.y=Math.atan2(selected.root.position.x-player.position.x,selected.root.position.z-player.position.z);playAttackAnimation();selected.hp-=26;selected.root.position.addInPlace(player.getDirection(BABYLON.Axis.Z).scale(.22));toast('Schwerthieb · 26 Schaden');if(selected.hp<=0){selected.hp=0;selected.alive=false;selected.root.setEnabled(false);toast('Waldwolf besiegt · +XP');document.querySelector('.quest p').innerHTML='Waldwolf besiegt.<br><b>Der Waldweg ist sicher.</b>'}updateTarget()}
 window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.repeat)return;if(e.key==='Shift'){dodgeUntil=performance.now()+360;toast('Ausweichen')}if(e.key==='1')attack();if(e.key==='2')toast('Schildstoß · Fähigkeit vorgemerkt');if(e.key==='3')toast('Heiliger Hieb · Fähigkeit vorgemerkt');if(e.key.toLowerCase()==='i')toggleInventory();if(e.key.toLowerCase()==='j')toast('Questbuch – UI folgt in einer späteren Ausbaustufe');if(e.key.toLowerCase()==='c')toast('Charakter – UI folgt in einer späteren Ausbaustufe')});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-let t0=performance.now();scene.onBeforeRenderObservable.add(()=>{let now=performance.now(),dt=Math.min((now-t0)/1000,.05);t0=now;const moving=!!(keys.w||keys.a||keys.s||keys.d);body.position.y=moving?Math.abs(Math.sin(now*.012))*.045:0;leftArm.rotation.x=moving?Math.sin(now*.012)*.18:0;if(now<attackUntil){const p=(now-attackStart)/520;rightArm.rotation.x=-1.05+Math.sin(p*Math.PI)*2.25;rightArm.rotation.z=-.12-Math.sin(p*Math.PI)*.45}else{rightArm.rotation.x+=(0-rightArm.rotation.x)*Math.min(1,dt*12);rightArm.rotation.z+=(0-rightArm.rotation.z)*Math.min(1,dt*12)}camera.target.copyFrom(player.position.add(new BABYLON.Vector3(0,1.1,0)));let f=(keys.w?1:0)-(keys.s?1:0),r=(keys.d?1:0)-(keys.a?1:0);if(f||r){setLocomotion(now<dodgeUntil?'run':(Math.abs(f)+Math.abs(r)>1.2?'run':'walk'));let camForward=camera.getForwardRay().direction;camForward.y=0;camForward.normalize();let camRight=BABYLON.Vector3.Cross(BABYLON.Axis.Y,camForward).normalize();let dir=camRight.scale(r).add(camForward.scale(f));dir.normalize();let speed=now<dodgeUntil?13:5.1;player.position.addInPlace(dir.scale(speed*dt));if(f>=0){let targetRot=Math.atan2(dir.x,dir.z);let diff=((targetRot-player.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;player.rotation.y+=diff*Math.min(1,dt*12)}else{let targetRot=Math.atan2(-dir.x,-dir.z);let diff=((targetRot-player.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;player.rotation.y+=diff*Math.min(1,dt*8)}}if(now<dodgeUntil)player.position.addInPlace(player.getDirection(BABYLON.Axis.Z).scale(9*dt));else if(!f&&!r)setLocomotion('idle');
+let t0=performance.now();scene.onBeforeRenderObservable.add(()=>{let now=performance.now(),dt=Math.min((now-t0)/1000,.05);t0=now;const moving=!!(keys.w||keys.a||keys.s||keys.d);body.position.y=moving?Math.abs(Math.sin(now*.012))*.045:0;leftArm.rotation.x=moving?Math.sin(now*.012)*.18:0;if(now<attackUntil){const p=(now-attackStart)/520;rightArm.rotation.x=-1.05+Math.sin(p*Math.PI)*2.25;rightArm.rotation.z=-.12-Math.sin(p*Math.PI)*.45}else{rightArm.rotation.x+=(0-rightArm.rotation.x)*Math.min(1,dt*12);rightArm.rotation.z+=(0-rightArm.rotation.z)*Math.min(1,dt*12)}camera.target.copyFrom(player.position.add(new BABYLON.Vector3(0,1.1,0)));let f=(keys.w?1:0)-(keys.s?1:0),r=(keys.d?1:0)-(keys.a?1:0);if(f||r){setLocomotion(now<dodgeUntil?'run':(Math.abs(f)+Math.abs(r)>1.2?'run':'walk'));let camForward=camera.getForwardRay().direction;camForward.y=0;camForward.normalize();let camRight=BABYLON.Vector3.Cross(BABYLON.Axis.Y,camForward).normalize();let dir=camRight.scale(r).add(camForward.scale(f));dir.normalize();let speed=now<dodgeUntil?13:5.1;player.position.addInPlace(dir.scale(speed*dt));player.position.y=terrainHeight(player.position.x,player.position.z);if(f>=0){let targetRot=Math.atan2(dir.x,dir.z);let diff=((targetRot-player.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;player.rotation.y+=diff*Math.min(1,dt*12)}else{let targetRot=Math.atan2(-dir.x,-dir.z);let diff=((targetRot-player.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;player.rotation.y+=diff*Math.min(1,dt*8)}}if(now<dodgeUntil)player.position.addInPlace(player.getDirection(BABYLON.Axis.Z).scale(9*dt));else if(!f&&!r)setLocomotion('idle');
 if(wolves.every(w=>!w.alive)&&now-lastRespawn>respawnDelay){
  selected=null;updateTarget();
  const spots=[[5,6],[-6,8],[8,-5],[-8,-4]];
@@ -113,7 +164,7 @@ if(wolves.every(w=>!w.alive)&&now-lastRespawn>respawnDelay){
  lastRespawn=now;toast('Neue Waldwölfe sind im Gebiet aufgetaucht!');
 }
 if(playerModel){const next=locomotion==='idle'?playerAnimations.idle:(locomotion==='run'?playerAnimations.run:playerAnimations.walk);if(next&&!next.isPlaying){Object.values(playerAnimations).filter(Boolean).forEach(g=>{if(g!==next)g.stop()});next.start(true)}}
-wolves.forEach(w=>{if(!w.alive)return;let delta=player.position.subtract(w.root.position);delta.y=0;let dist=delta.length();if(dist<12&&dist>1.45){delta.normalize();w.root.position.addInPlace(delta.scale(1.55*dt));w.root.rotation.y=Math.atan2(delta.x,delta.z)}else if(dist<=1.45&&now-w.attack>1450){w.attack=now;playerHp=Math.max(0,playerHp-7);document.getElementById('hpbar').style.width=playerHp+'%';toast('Du wirst getroffen!');if(playerHp<=0){playerHp=100;player.position.set(0,0,0);toast('Du bist gefallen – zurück zum Start')}}});updateTarget()});
+wolves.forEach(w=>{if(!w.alive)return;let delta=player.position.subtract(w.root.position);delta.y=0;let dist=delta.length();if(dist<12&&dist>1.45){delta.normalize();w.root.position.addInPlace(delta.scale(1.55*dt));w.root.rotation.y=Math.atan2(delta.x,delta.z)}else if(dist<=1.45&&now-w.attack>1450){w.attack=now;playerHp=Math.max(0,playerHp-7);document.getElementById('hpbar').style.width=playerHp+'%';toast('Du wirst getroffen!');if(playerHp<=0){playerHp=100;player.position.set(0,terrainHeight(0,0),0);toast('Du bist gefallen – zurück zum Start')}}});updateTarget()});
 engine.runRenderLoop(()=>scene.render());window.addEventListener('resize',()=>engine.resize());
 })();
 </script>
