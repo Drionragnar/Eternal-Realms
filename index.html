@@ -15,7 +15,7 @@
  <div id="target" class="target panel"><b id="targetName">Waldwolf</b><div class="bar"><i id="enemybar" style="background:#9e4036;width:100%"></i></div></div>
  <div class="quest panel"><h3>◇ Aktuelles Ziel</h3><p>Untersuche den Waldweg.<br><b>Besiege einen Waldwolf</b></p></div>
  <div class="hint" id="hint">WASD bewegen · S rückwärts · Rechtsklick halten + Maus bewegen: Kamera drehen · Gegner anklicken: anvisieren · Linksklick: angreifen</div>
- <div class="bottom"><div class="resource">♥ 100%</div><div class="skills panel"><div class="skill active">⚔<em>1</em></div><div class="skill">🛡<em>2</em></div><div class="skill">✦<em>3</em></div><div class="skill">◈<em>4</em></div><div class="skill">✧<em>5</em></div><div class="skill">❖<em>6</em></div><div class="skill">◇<em>7</em></div><div class="skill">☼<em>8</em></div></div></div>
+ <div class="bottom"><div class="resource">♥ 100%</div><div class="skills panel"><div class="skill active" title="Wuchtschlag"><span style="font-size:21px">⚔</span><em>1 · Wuchtschlag</em></div><div class="skill">🛡<em>2</em></div><div class="skill">✦<em>3</em></div><div class="skill">◈<em>4</em></div><div class="skill">✧<em>5</em></div><div class="skill">❖<em>6</em></div><div class="skill">◇<em>7</em></div><div class="skill">☼<em>8</em></div></div></div>
  <div class="help">I · Inventar &nbsp; J · Questbuch &nbsp; C · Charakter<br>WASD · Bewegen · S rückwärts &nbsp; Shift · Ausweichen &nbsp; 1–3 · Fähigkeiten<br>Rechte Maustaste halten + ziehen · Kamera drehen</div>
  <div class="modal panel" id="inventory"><div class="modalhead"><h2>INVENTAR & AUSRÜSTUNG</h2><button class="close" id="closeInventory">Schließen · I</button></div><p class="small">Lege einzelne Rüstungsteile an oder ab. Änderungen werden direkt am Charakter dargestellt.</p><div class="geargrid" id="gearGrid"></div><p class="modalnote">Prototyp: Slots und An-/Ablegen sind bedienbar. Für die endgültige WoW-ähnliche Optik werden separate, passend geriggte 3D-Rüstungsteile benötigt.</p></div><div class="toast" id="toast"></div><div class="vignette"></div>
 </div>
@@ -41,7 +41,7 @@ for(let i=0;i<35;i++){let rock=BABYLON.MeshBuilder.CreatePolyhedron('forest rock
 const player=new BABYLON.TransformNode('player',scene);player.position.set(0,0,0);camera.target.copyFrom(player.position.add(new BABYLON.Vector3(0,1.1,0)));canvas.addEventListener('contextmenu',e=>e.preventDefault());
 function box(name,parent,w,h,d,material,x,y,z){let m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.parent=parent;m.position.set(x,y,z);m.material=material;addShadow(m);return m}
 function sphere(name,parent,diam,material,x,y,z){let m=BABYLON.MeshBuilder.CreateSphere(name,{diameter:diam,segments:12},scene);m.parent=parent;m.position.set(x,y,z);m.material=material;addShadow(m);return m}
-let playerModel=null,playerAnimations=[],locomotion='idle',attackUntil=0,attackStart=0;
+let playerModel=null,playerAnimations=[],locomotion='idle',attackUntil=0,attackStart=0,modelAttackGroup=null;
 const skinMat=mat('warrior skin','#b98565'),hairMat=mat('warrior hair','#382b25'),leatherMat=mat('warrior leather','#49372b'),clothMat=mat('warrior cloth','#6d4632'),bladeMat=mat('warrior blade','#b9c5c2',.22);
 const body=new BABYLON.TransformNode('visible warrior body',scene);body.parent=player;
 function capsule(name,parent,r,h,material,x,y,z){const m=BABYLON.MeshBuilder.CreateCapsule(name,{radius:r,height:h,tessellation:12,subdivisions:4},scene);m.parent=parent;m.position.set(x,y,z);m.material=material;addShadow(m);return m}
@@ -62,7 +62,25 @@ box('sword crossguard',swordPivot,.42,.07,.11,gold,0,-.02,.08);
 const grip=box('sword grip',swordPivot,.11,.25,.11,darkSteel,0,-.98,.08);
 body.position.y=0;
 function setLocomotion(next){locomotion=next}
-function playAttackAnimation(){attackStart=performance.now();attackUntil=attackStart+520;toast('Schwerthieb')}
+async function loadHumanoid(){
+ try{
+  const result=await BABYLON.SceneLoader.ImportMeshAsync('', 'https://threejs.org/examples/models/gltf/', 'Soldier.glb', scene);
+  const root=result.meshes.find(m=>m.name==='Root')||result.meshes[0];
+  root.parent=player;root.position.set(0,0,0);root.scaling.setAll(1.05);playerModel=root;
+  body.setEnabled(false);
+  result.meshes.forEach(m=>{if(m!==root&&m.getTotalVertices()>0)addShadow(m)});
+  const groups=result.animationGroups||[];
+  const idle=groups.find(g=>/idle/i.test(g.name));
+  const walk=groups.find(g=>/walk/i.test(g.name));
+  const run=groups.find(g=>/run/i.test(g.name));
+  const attack=groups.find(g=>/attack|slash|sword|punch/i.test(g.name));
+  playerAnimations={idle,walk,run};modelAttackGroup=attack;
+  if(idle){idle.start(true);locomotion='idle'}
+  toast('Humanoides 3D-Modell geladen');
+ }catch(err){console.error('Humanoid model could not load',err);toast('3D-Modell konnte nicht geladen werden – Platzhalter bleibt sichtbar')}
+}
+loadHumanoid();
+function playAttackAnimation(){attackStart=performance.now();attackUntil=attackStart+650;if(modelAttackGroup){modelAttackGroup.start(false,1,modelAttackGroup.from,modelAttackGroup.to,false)}else if(playerModel){playerModel.rotation.x=-.12;setTimeout(()=>{if(playerModel)playerModel.rotation.x=0},180)}toast('Wuchtschlag')}
 
 const gearDefs=[['helm','Kopf','Eisenhelm'],['shoulders','Schultern','Eisenschultern'],['chest','Brust','Eisenbrustplatte'],['gloves','Hände','Eisenhandschuhe'],['pants','Beine','Beinschienen'],['boots','Füße','Eisenstiefel']];
 const equipped={helm:false,shoulders:false,chest:false,gloves:false,pants:false,boots:false};
@@ -81,13 +99,20 @@ function renderGear(){const grid=document.getElementById('gearGrid');grid.innerH
 function toggleInventory(){document.getElementById('inventory').classList.toggle('open')}
 document.getElementById('closeInventory').onclick=toggleInventory;renderGear();
 function createWolf(x,z){let root=new BABYLON.TransformNode('wolf',scene);root.position.set(x,0,z);let torso=sphere('wolf torso',root,1,wolfFur,0,.85,0);torso.scaling.set(1.45,.72,.68);let chest=sphere('wolf chest',root,.78,wolfDark,0,.9,.48);chest.scaling.set(.9,1.1,.8);let head=sphere('wolf head',root,.65,wolfFur,0,1.15,.85);head.scaling.set(1,.8,1.1);let muzzle=sphere('wolf muzzle',root,.3,wolfDark,0,1.04,1.2);muzzle.scaling.set(1,.65,1.25);for(let s of [-1,1]){let ear=BABYLON.MeshBuilder.CreateCylinder('wolf ear',{height:.36,diameterTop:.02,diameterBottom:.2,tessellation:5},scene);ear.parent=root;ear.position.set(s*.22,1.52,.82);ear.material=wolfDark;sphere('wolf eye',root,.075,eye,s*.25,1.24,1.05);let leg=box('wolf leg',root,.19,.72,.2,wolfDark,s*.42,.4,.35);leg.rotation.x=-.12;let leg2=box('wolf leg',root,.19,.72,.2,wolfDark,s*.42,.4,-.38);leg2.rotation.x=.12}let tail=BABYLON.MeshBuilder.CreateCylinder('wolf tail',{height:.85,diameterTop:.05,diameterBottom:.18,tessellation:7},scene);tail.parent=root;tail.position.set(0,1.0,-.8);tail.rotation.x=-1.05;tail.material=wolfDark;[torso,chest,head,muzzle].forEach(addShadow);const wolf={root,hp:100,maxHp:100,alive:true,attack:0,walk:0,ring:null};const ring=BABYLON.MeshBuilder.CreateTorus('target ring',{diameter:2.05,thickness:.045,tessellation:64},scene);ring.parent=root;ring.position.y=.045;ring.rotation.x=Math.PI/2;ring.material=new BABYLON.StandardMaterial('subtle target ring',scene);ring.material.diffuseColor=new BABYLON.Color3(.72,.79,.53);ring.material.emissiveColor=new BABYLON.Color3(.18,.22,.11);ring.material.alpha=.68;ring.isVisible=false;wolf.ring=ring;[torso,chest,head,muzzle].forEach(m=>m.metadata={wolfRef:wolf});return wolf}
-const wolves=[createWolf(4,4),createWolf(-7,9)];
+const wolves=[createWolf(4,4),createWolf(-7,9)];let lastRespawn=performance.now(),respawnDelay=3500;
 let selected=null,keys={},lastAttack=0,dodgeUntil=0,playerHp=100;const toastEl=document.getElementById('toast');function toast(t){toastEl.textContent=t;toastEl.style.opacity=1;clearTimeout(toastEl._timer);toastEl._timer=setTimeout(()=>toastEl.style.opacity=0,1100)}
 canvas.addEventListener('pointerdown',e=>{if(e.button!==0||document.getElementById('inventory').classList.contains('open'))return;const pick=scene.pick(scene.pointerX,scene.pointerY);let node=pick.pickedMesh,wolf=null;while(node&&!wolf){wolf=wolves.find(w=>w.alive&&node===w.root);node=node.parent}if(!wolf&&pick.pickedMesh){wolf=wolves.find(w=>w.alive&&pick.pickedMesh.metadata&&pick.pickedMesh.metadata.wolfRef===w)}if(wolf){if(selected&&selected.ring)selected.ring.isVisible=false;selected=wolf;selected.ring.isVisible=true;document.getElementById('target').style.display='block';document.getElementById('targetName').textContent='Waldwolf';toast('Waldwolf anvisiert');updateTarget();return}if(selected&&performance.now()-lastAttack>550)attack()});
 function updateTarget(){wolves.forEach(w=>{if(w.ring)w.ring.isVisible=!!(selected===w&&w.alive)});if(!selected||!selected.alive){document.getElementById('target').style.display='none';return}document.getElementById('target').style.display='block';document.getElementById('enemybar').style.width=(selected.hp/selected.maxHp*100)+'%'}
 function attack(){if(!selected||!selected.alive)return;let d=BABYLON.Vector3.Distance(player.position,selected.root.position);if(d>4.1){toast('Zu weit entfernt');return}lastAttack=performance.now();player.rotation.y=Math.atan2(selected.root.position.x-player.position.x,selected.root.position.z-player.position.z);playAttackAnimation();selected.hp-=26;selected.root.position.addInPlace(player.getDirection(BABYLON.Axis.Z).scale(.22));toast('Schwerthieb · 26 Schaden');if(selected.hp<=0){selected.hp=0;selected.alive=false;selected.root.setEnabled(false);toast('Waldwolf besiegt · +XP');document.querySelector('.quest p').innerHTML='Waldwolf besiegt.<br><b>Der Waldweg ist sicher.</b>'}updateTarget()}
 window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if([' ','arrowup','arrowdown','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault();if(e.repeat)return;if(e.key==='Shift'){dodgeUntil=performance.now()+360;toast('Ausweichen')}if(e.key==='1')attack();if(e.key==='2')toast('Schildstoß · Fähigkeit vorgemerkt');if(e.key==='3')toast('Heiliger Hieb · Fähigkeit vorgemerkt');if(e.key.toLowerCase()==='i')toggleInventory();if(e.key.toLowerCase()==='j')toast('Questbuch – UI folgt in einer späteren Ausbaustufe');if(e.key.toLowerCase()==='c')toast('Charakter – UI folgt in einer späteren Ausbaustufe')});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let t0=performance.now();scene.onBeforeRenderObservable.add(()=>{let now=performance.now(),dt=Math.min((now-t0)/1000,.05);t0=now;const moving=!!(keys.w||keys.a||keys.s||keys.d);body.position.y=moving?Math.abs(Math.sin(now*.012))*.045:0;leftArm.rotation.x=moving?Math.sin(now*.012)*.18:0;if(now<attackUntil){const p=(now-attackStart)/520;rightArm.rotation.x=-1.05+Math.sin(p*Math.PI)*2.25;rightArm.rotation.z=-.12-Math.sin(p*Math.PI)*.45}else{rightArm.rotation.x+=(0-rightArm.rotation.x)*Math.min(1,dt*12);rightArm.rotation.z+=(0-rightArm.rotation.z)*Math.min(1,dt*12)}camera.target.copyFrom(player.position.add(new BABYLON.Vector3(0,1.1,0)));let f=(keys.w?1:0)-(keys.s?1:0),r=(keys.d?1:0)-(keys.a?1:0);if(f||r){setLocomotion(now<dodgeUntil?'run':(Math.abs(f)+Math.abs(r)>1.2?'run':'walk'));let camForward=camera.getForwardRay().direction;camForward.y=0;camForward.normalize();let camRight=BABYLON.Vector3.Cross(BABYLON.Axis.Y,camForward).normalize();let dir=camRight.scale(r).add(camForward.scale(f));dir.normalize();let speed=now<dodgeUntil?13:5.1;player.position.addInPlace(dir.scale(speed*dt));if(f>=0){let targetRot=Math.atan2(dir.x,dir.z);let diff=((targetRot-player.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;player.rotation.y+=diff*Math.min(1,dt*12)}else{let targetRot=Math.atan2(-dir.x,-dir.z);let diff=((targetRot-player.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;player.rotation.y+=diff*Math.min(1,dt*8)}}if(now<dodgeUntil)player.position.addInPlace(player.getDirection(BABYLON.Axis.Z).scale(9*dt));else if(!f&&!r)setLocomotion('idle');
+if(wolves.every(w=>!w.alive)&&now-lastRespawn>respawnDelay){
+ selected=null;updateTarget();
+ const spots=[[5,6],[-6,8],[8,-5],[-8,-4]];
+ for(let i=0;i<2;i++){const p=spots[Math.floor(Math.random()*spots.length)];wolves.push(createWolf(p[0]+(Math.random()-.5)*2,p[1]+(Math.random()-.5)*2))}
+ lastRespawn=now;toast('Neue Waldwölfe sind im Gebiet aufgetaucht!');
+}
+if(playerModel){const next=locomotion==='idle'?playerAnimations.idle:(locomotion==='run'?playerAnimations.run:playerAnimations.walk);if(next&&!next.isPlaying){Object.values(playerAnimations).filter(Boolean).forEach(g=>{if(g!==next)g.stop()});next.start(true)}}
 wolves.forEach(w=>{if(!w.alive)return;let delta=player.position.subtract(w.root.position);delta.y=0;let dist=delta.length();if(dist<12&&dist>1.45){delta.normalize();w.root.position.addInPlace(delta.scale(1.55*dt));w.root.rotation.y=Math.atan2(delta.x,delta.z)}else if(dist<=1.45&&now-w.attack>1450){w.attack=now;playerHp=Math.max(0,playerHp-7);document.getElementById('hpbar').style.width=playerHp+'%';toast('Du wirst getroffen!');if(playerHp<=0){playerHp=100;player.position.set(0,0,0);toast('Du bist gefallen – zurück zum Start')}}});updateTarget()});
 engine.runRenderLoop(()=>scene.render());window.addEventListener('resize',()=>engine.resize());
 })();
