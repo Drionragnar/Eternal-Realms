@@ -131,11 +131,13 @@ function retargetGroup(sourceGroup,targetSkeleton,label){
 }
 function createHeroWalk(skeleton){
  const group=new BABYLON.AnimationGroup('hero_walk_cycle',scene),fps=30;
- const tracks=[['leftupleg',.52],['rightupleg',-.52],['leftarm',-.28],['rightarm',.28]];
+ const tracks=[['leftupleg',.48],['rightupleg',-.48],['leftleg',-.24],['rightleg',.24],['leftarm',-.22],['rightarm',.22]];
  tracks.forEach(([part,amplitude])=>{
   const target=findRigNode(skeleton,part);if(!target)return;
-  const anim=new BABYLON.Animation('walk_'+part,'rotation.x',fps,BABYLON.Animation.ANIMATIONTYPE_FLOAT,BABYLON.Animation.ANIMATIONLOOPMODE_CYCLE);
-  anim.setKeys([{frame:0,value:0},{frame:15,value:amplitude},{frame:30,value:0},{frame:45,value:-amplitude},{frame:60,value:0}]);
+  const base=target.rotationQuaternion?.clone()||BABYLON.Quaternion.FromEulerVector(target.rotation);
+  const pose=angle=>base.multiply(BABYLON.Quaternion.RotationAxis(BABYLON.Axis.X,angle));
+  const anim=new BABYLON.Animation('walk_'+part,'rotationQuaternion',fps,BABYLON.Animation.ANIMATIONTYPE_QUATERNION,BABYLON.Animation.ANIMATIONLOOPMODE_CYCLE);
+  anim.setKeys([{frame:0,value:pose(0)},{frame:15,value:pose(amplitude)},{frame:30,value:pose(0)},{frame:45,value:pose(-amplitude)},{frame:60,value:pose(0)}]);
   group.addTargetedAnimation(anim,target);
  });
  return group.targetedAnimations.length?group:null;
@@ -155,7 +157,7 @@ async function loadHumanoid(){
    const motion=await BABYLON.SceneLoader.ImportMeshAsync('', 'https://vibeassets.io/download/', 'k6bdm27lba', scene);
    motion.meshes.forEach(m=>m.setEnabled(false));
    const idleSource=motion.animationGroups?.find(g=>/idle/i.test(g.name));
-   const attackSource=motion.animationGroups?.find(g=>/attack/i.test(g.name));
+   const attackSource=motion.animationGroups?.find(g=>/attack|slash/i.test(g.name));
    const idle=retargetGroup(idleSource,heroSkeleton,'idle');
    modelAttackGroup=retargetGroup(attackSource,heroSkeleton,'heavy_attack');
    const walk=createHeroWalk(heroSkeleton);
@@ -168,7 +170,7 @@ async function loadHumanoid(){
  }catch(err){console.error('Hero model could not load',err);toast('Hauptfigur konnte nicht geladen werden – Platzhalter bleibt sichtbar')}
 }
 loadHumanoid();
-function playAttackAnimation(){attackStart=performance.now();attackUntil=attackStart+650;if(modelAttackGroup){modelAttackGroup.start(false,1,modelAttackGroup.from,modelAttackGroup.to,false)}else if(playerModel){playerModel.rotation.x=-.12;setTimeout(()=>{if(playerModel)playerModel.rotation.x=0},180)}toast('Wuchtschlag')}
+function playAttackAnimation(){attackStart=performance.now();attackUntil=attackStart+1350;if(modelAttackGroup){modelAttackGroup.start(false,3.2,modelAttackGroup.from,modelAttackGroup.to,false)}else if(playerModel){playerModel.rotation.x=-.12;setTimeout(()=>{if(playerModel)playerModel.rotation.x=0},180)}toast('Wuchtschlag')}
 
 const gearDefs=[['helm','Kopf','Eisenhelm'],['shoulders','Schultern','Eisenschultern'],['chest','Brust','Eisenbrustplatte'],['gloves','Hände','Eisenhandschuhe'],['pants','Beine','Beinschienen'],['boots','Füße','Eisenstiefel']];
 const equipped={helm:false,shoulders:false,chest:false,gloves:false,pants:false,boots:false};
