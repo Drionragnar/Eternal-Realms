@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ETERNAL REALMS – 3D Prototype 0.3</title>
+<title>ETERNAL REALMS – Forest Build 0.5</title>
 <style>
 :root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101411;font-family:Georgia,'Times New Roman',serif;color:#e8e1d1}#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:none}#hud{position:absolute;inset:0;pointer-events:none}.panel{background:linear-gradient(145deg,rgba(17,22,19,.94),rgba(28,25,20,.88));border:1px solid rgba(185,151,87,.55);box-shadow:0 8px 30px #0008,inset 0 0 18px #b58b3b12}.brand{position:absolute;top:18px;left:20px;padding:12px 18px;border-left:3px solid #b8944e}.brand strong{font-size:20px;letter-spacing:3px;color:#e4c681}.brand small{display:block;color:#9eaa99;font:10px Arial;letter-spacing:2px;margin-top:4px}.status{position:absolute;top:18px;right:20px;width:230px;padding:12px 14px}.status .name{font-size:15px;color:#e4c681;margin-bottom:8px}.bar{height:9px;background:#282c28;border:1px solid #5b5546;margin:5px 0 9px}.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#7f2426,#b84b3e)}.bar.mana i{background:linear-gradient(90deg,#294b75,#5688b5);width:72%}.small{font:11px Arial;color:#a9aa9e}.target{position:absolute;top:100px;left:50%;transform:translateX(-50%);padding:9px 18px;min-width:190px;text-align:center;display:none}.target b{color:#e5c47d;font-size:14px}.target .bar{margin:7px 0 0}.bottom{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;align-items:end;gap:12px}.resource{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;border:2px solid #9a7941;background:radial-gradient(circle,#3c2824,#171714 72%);font-size:11px;color:#e3c78d}.skills{display:flex;gap:6px;padding:8px}.skill{width:48px;height:48px;border:1px solid #877044;background:linear-gradient(145deg,#3b3930,#171a17);display:grid;place-items:center;position:relative;font-size:19px;color:#e0d4b8}.skill em{position:absolute;bottom:3px;right:5px;font:10px Arial;color:#c5b17d}.skill.active{width:132px;border-color:#e0c47f;box-shadow:0 0 12px #c79a4d66}.hint{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);font:12px Arial;color:#d4d0c2;text-shadow:0 2px 4px #000;white-space:nowrap}.quest{position:absolute;left:20px;top:120px;padding:13px 15px;width:230px}.quest h3{margin:0 0 8px;color:#dfc17d;font-size:14px;font-weight:normal}.quest p{font:12px/1.5 Arial;color:#c2c4b8;margin:0}.quest b{color:#e5d4a9}.toast{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);font-size:18px;color:#f1d58e;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .2s}.help{position:absolute;right:20px;bottom:22px;text-align:right;font:11px/1.6 Arial;color:#a9aa9e;text-shadow:0 2px 4px #000}.vignette{position:absolute;inset:0;box-shadow:inset 0 0 150px 35px #0009;pointer-events:none}.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);max-height:82vh;overflow:auto;padding:20px;pointer-events:auto;display:none;background:rgba(18,24,20,.98);border:1px solid #b8944e;box-shadow:0 18px 70px #000c}.modal.open{display:block}.modalhead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #75603b;padding-bottom:12px;margin-bottom:14px}.modal h2{margin:0;color:#e4c681;font-size:21px;letter-spacing:2px}.close{background:#332d22;border:1px solid #9a7941;color:#e8e1d1;padding:7px 12px;cursor:pointer}.geargrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.gear{padding:11px;border:1px solid #65563a;background:#171c18;min-height:84px;cursor:pointer;color:#e8e1d1;text-align:left}.gear b{display:block;color:#e4c681;margin-bottom:7px}.gear span{font:11px Arial;color:#b9b6a8}.gear.equipped{border-color:#8fae73;box-shadow:inset 0 0 14px #78945b22}.modalnote{font:12px/1.5 Arial;color:#a9aa9e;margin-top:14px}@media(max-width:600px){.geargrid{grid-template-columns:repeat(2,minmax(0,1fr))}.quest{display:none}.help{display:none}}
 </style>
@@ -10,7 +10,7 @@
 <body>
 <canvas id="renderCanvas"></canvas>
 <div id="hud">
- <div class="brand panel"><strong>ETERNAL REALMS</strong><small>3D VERTICAL SLICE · FOREST BUILD 0.4</small></div>
+ <div class="brand panel"><strong>ETERNAL REALMS</strong><small>3D VERTICAL SLICE · FOREST BUILD 0.5 · LOW ISOMETRIC</small></div>
  <div class="status panel"><div class="name">Ritter · Stufe 10</div><div class="small">LEBEN</div><div class="bar"><i id="hpbar"></i></div><div class="small">MANA</div><div class="bar mana"><i></i></div><div class="small">Grünwald · Tiefwald · Gebietsstufe 1–10</div></div>
  <div id="target" class="target panel"><b id="targetName">Waldwolf</b><div class="bar"><i id="enemybar" style="background:#9e4036;width:100%"></i></div></div>
  <div class="quest panel"><h3>◇ Aktuelles Ziel</h3><p>Untersuche den Waldweg.<br><b>Besiege einen Waldwolf</b></p></div>
@@ -33,16 +33,17 @@ scene.imageProcessingConfiguration.toneMappingEnabled=true;
 scene.imageProcessingConfiguration.toneMappingType=BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES;
 scene.imageProcessingConfiguration.exposure=1.12;
 scene.imageProcessingConfiguration.contrast=1.18;
-const camera=new BABYLON.ArcRotateCamera('orbit',-Math.PI/2,1.02,13,playerTarget(),scene);
-camera.lowerRadiusLimit=8;camera.upperRadiusLimit=20;camera.lowerBetaLimit=.48;camera.upperBetaLimit=1.34;
-camera.wheelPrecision=42;camera.panningSensibility=0;camera.angularSensibilityX=780;camera.angularSensibilityY=900;camera.fov=.76;
+const camera=new BABYLON.ArcRotateCamera('orbit',-Math.PI/2,1.18,13,playerTarget(),scene);
+// Low-isometric framing: flatter than the previous angle while retaining tactical overview.
+camera.lowerRadiusLimit=8;camera.upperRadiusLimit=20;camera.lowerBetaLimit=.88;camera.upperBetaLimit=1.42;
+camera.wheelPrecision=42;camera.panningSensibility=0;camera.angularSensibilityX=780;camera.angularSensibilityY=900;camera.fov=.72;
 camera.attachControl(canvas,true);camera.inputs.attached.pointers.buttons=[2];scene.activeCamera=camera;
 function playerTarget(){return new BABYLON.Vector3(0,1.1,0)}
 const hemi=new BABYLON.HemisphericLight('canopy ambient',new BABYLON.Vector3(0,1,0),scene);
 hemi.intensity=.48;hemi.diffuse=new BABYLON.Color3(.62,.72,.62);hemi.groundColor=new BABYLON.Color3(.12,.105,.075);
 const sun=new BABYLON.DirectionalLight('filtered forest sun',new BABYLON.Vector3(-.42,-1,.28),scene);
 sun.position=new BABYLON.Vector3(18,28,-14);sun.intensity=1.55;sun.diffuse=new BABYLON.Color3(.92,.83,.62);
-const shadow=new BABYLON.ShadowGenerator(2048,sun);shadow.useBlurExponentialShadowMap=true;shadow.blurKernel=28;shadow.bias=.0005;shadow.normalBias=.025;
+const shadow=new BABYLON.ShadowGenerator(2048,sun);shadow.useBlurExponentialShadowMap=true;shadow.blurKernel=24;shadow.bias=.00045;shadow.normalBias=.02;shadow.setDarkness(.34);
 const mat=(name,color,rough=.8)=>{let m=new BABYLON.StandardMaterial(name,scene);m.diffuseColor=BABYLON.Color3.FromHexString(color);m.specularColor=new BABYLON.Color3(.07,.075,.065);m.specularPower=(1-rough)*80;return m};
 const groundMat=mat('leaf litter earth','#5b5940'),stone=mat('weathered moss stone','#596052'),bark=mat('wet dark bark','#382d23'),leaf=mat('deep spruce canopy','#172c22'),leaf2=mat('fern green canopy','#2c4931'),steel=mat('steel','#8a9694',.35),darkSteel=mat('dark steel','#3d4849',.4),gold=mat('brass','#b18a4a',.35),cloth=mat('tabard','#344a42'),skin=mat('skin','#a77c5c'),wolfFur=mat('wolf fur','#77766a'),wolfDark=mat('wolf shadow','#494b47'),eye=mat('eye','#d6a64c',.2);
 const addShadow=m=>shadow.addShadowCaster(m);
