@@ -10,14 +10,14 @@
 <body>
 <canvas id="renderCanvas"></canvas>
 <div id="hud">
- <div class="brand panel"><strong>ETERNAL REALMS</strong><small>3D VERTICAL SLICE · HERO BUILD 0.5</small></div>
+ <div class="brand panel"><strong>ETERNAL REALMS</strong><small>3D VERTICAL SLICE · FOREST BUILD 0.4</small></div>
  <div class="status panel"><div class="name">Ritter · Stufe 10</div><div class="small">LEBEN</div><div class="bar"><i id="hpbar"></i></div><div class="small">MANA</div><div class="bar mana"><i></i></div><div class="small">Grünwald · Tiefwald · Gebietsstufe 1–10</div></div>
  <div id="target" class="target panel"><b id="targetName">Waldwolf</b><div class="bar"><i id="enemybar" style="background:#9e4036;width:100%"></i></div></div>
  <div class="quest panel"><h3>◇ Aktuelles Ziel</h3><p>Untersuche den Waldweg.<br><b>Besiege einen Waldwolf</b></p></div>
  <div class="hint" id="hint">WASD bewegen · S rückwärts · Rechtsklick halten + Maus bewegen: Kamera drehen · Gegner anklicken: anvisieren · Linksklick: angreifen</div>
  <div class="bottom"><div class="resource">♥ 100%</div><div class="skills panel"><div class="skill active" title="Wuchtschlag"><span style="font-size:21px">⚔</span><em>1 · Wuchtschlag</em></div><div class="skill">🛡<em>2</em></div><div class="skill">✦<em>3</em></div><div class="skill">◈<em>4</em></div><div class="skill">✧<em>5</em></div><div class="skill">❖<em>6</em></div><div class="skill">◇<em>7</em></div><div class="skill">☼<em>8</em></div></div></div>
  <div class="help">I · Inventar &nbsp; J · Questbuch &nbsp; C · Charakter<br>WASD · Bewegen · S rückwärts &nbsp; Shift · Ausweichen &nbsp; 1–3 · Fähigkeiten<br>Rechte Maustaste halten + ziehen · Kamera drehen</div>
- <div class="modal panel" id="inventory"><div class="modalhead"><h2>INVENTAR & AUSRÜSTUNG</h2><button class="close" id="closeInventory">Schließen · I</button></div><p class="small">Die Ausrüstungsslots sind vorbereitet. Die passenden, einzeln geriggten 3D-Rüstungsteile werden als nächster Schritt ergänzt.</p><div class="geargrid" id="gearGrid"></div><p class="modalnote">Der aktuelle Ritter trägt ein vollständiges Gothic-Plattenrüstungsmodell. Einzelne Teile werden erst freigeschaltet, sobald ihre separaten Rig-Meshes eingebunden sind.</p></div><div class="toast" id="toast"></div><div class="vignette"></div>
+ <div class="modal panel" id="inventory"><div class="modalhead"><h2>INVENTAR & AUSRÜSTUNG</h2><button class="close" id="closeInventory">Schließen · I</button></div><p class="small">Lege einzelne Rüstungsteile an oder ab. Änderungen werden direkt am Charakter dargestellt.</p><div class="geargrid" id="gearGrid"></div><p class="modalnote">Prototyp: Slots und An-/Ablegen sind bedienbar. Für die endgültige WoW-ähnliche Optik werden separate, passend geriggte 3D-Rüstungsteile benötigt.</p></div><div class="toast" id="toast"></div><div class="vignette"></div>
 </div>
 <script src="https://cdn.babylonjs.com/babylon.js"></script>
 <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
@@ -113,73 +113,40 @@ box('sword crossguard',swordPivot,.42,.07,.11,gold,0,-.02,.08);
 const grip=box('sword grip',swordPivot,.11,.25,.11,darkSteel,0,-.98,.08);
 body.position.y=0;
 function setLocomotion(next){locomotion=next}
-function findRigNode(skeleton,needle){
- const bone=skeleton?.bones?.find(b=>b.name.toLowerCase().includes(needle.toLowerCase()));
- return bone?(bone.getTransformNode?.()||bone):null;
-}
-function retargetGroup(sourceGroup,targetSkeleton,label){
- if(!sourceGroup||!targetSkeleton)return null;
- const targets=new Map();
- targetSkeleton.bones.forEach(b=>{const node=b.getTransformNode?.()||b;targets.set(b.name.toLowerCase(),node);if(node?.name)targets.set(node.name.toLowerCase(),node)});
- const group=new BABYLON.AnimationGroup('hero_'+label,scene);
- sourceGroup.targetedAnimations.forEach(track=>{
-  const targetName=(track.target?.name||'').toLowerCase();
-  const target=targets.get(targetName);
-  if(target)group.addTargetedAnimation(track.animation.clone(),target);
- });
- return group.targetedAnimations.length?group:null;
-}
-function createHeroWalk(skeleton){
- const group=new BABYLON.AnimationGroup('hero_walk_cycle',scene),fps=30;
- const tracks=[['leftupleg',.48],['rightupleg',-.48],['leftleg',-.24],['rightleg',.24],['leftarm',-.22],['rightarm',.22]];
- tracks.forEach(([part,amplitude])=>{
-  const target=findRigNode(skeleton,part);if(!target)return;
-  const base=target.rotationQuaternion?.clone()||BABYLON.Quaternion.FromEulerVector(target.rotation);
-  const pose=angle=>base.multiply(BABYLON.Quaternion.RotationAxis(BABYLON.Axis.X,angle));
-  const anim=new BABYLON.Animation('walk_'+part,'rotationQuaternion',fps,BABYLON.Animation.ANIMATIONTYPE_QUATERNION,BABYLON.Animation.ANIMATIONLOOPMODE_CYCLE);
-  anim.setKeys([{frame:0,value:pose(0)},{frame:15,value:pose(amplitude)},{frame:30,value:pose(0)},{frame:45,value:pose(-amplitude)},{frame:60,value:pose(0)}]);
-  group.addTargetedAnimation(anim,target);
- });
- return group.targetedAnimations.length?group:null;
-}
 async function loadHumanoid(){
  try{
-  const result=await BABYLON.SceneLoader.ImportMeshAsync('', 'https://vibeassets.io/download/', 'lvj49vzlzd', scene);
-  const root=result.transformNodes?.find(n=>!n.parent)||result.meshes.find(m=>!m.parent)||result.meshes[0];
-  if(!root)throw new Error('Das GLB enthält keinen Szenen-Root');
-  root.parent=player;root.position.set(0,0,0);root.scaling.setAll(1);playerModel=root;
-  result.meshes.filter(m=>m.getTotalVertices()>0).forEach(m=>{m.receiveShadows=true;addShadow(m)});
-  const heroSkeleton=result.skeletons?.[0];
-  if(!heroSkeleton)throw new Error('Das Heldenmodell besitzt kein erkanntes Skelett');
+  const result=await BABYLON.SceneLoader.ImportMeshAsync('', 'https://threejs.org/examples/models/gltf/', 'Soldier.glb', scene);
+  const root=result.meshes.find(m=>m.name==='Root')||result.meshes[0];
+  root.parent=player;root.position.set(0,0,0);root.scaling.setAll(1.05);playerModel=root;
   body.setEnabled(false);
-  toast('Rittermodell geladen · Animationen werden verbunden');
-  try{
-   const motion=await BABYLON.SceneLoader.ImportMeshAsync('', 'https://vibeassets.io/download/', 'k6bdm27lba', scene);
-   motion.meshes.forEach(m=>m.setEnabled(false));
-   const idleSource=motion.animationGroups?.find(g=>/idle/i.test(g.name));
-   const attackSource=motion.animationGroups?.find(g=>/attack|slash/i.test(g.name));
-   const idle=retargetGroup(idleSource,heroSkeleton,'idle');
-   modelAttackGroup=retargetGroup(attackSource,heroSkeleton,'heavy_attack');
-   const walk=createHeroWalk(heroSkeleton);
-   playerAnimations={idle,walk,run:walk};
-   if(idle){idle.start(true);locomotion='idle'}
-   motion.meshes.forEach(m=>m.dispose(false,true));
-   motion.skeletons?.forEach(sk=>sk.dispose());
-  }catch(animationError){console.warn('Animation retarget fallback',animationError);playerAnimations={idle:null,walk:createHeroWalk(heroSkeleton),run:null}}
-  toast('Hauptfigur bereit · Gothic-Ritter · 3D-Rig aktiv');
- }catch(err){console.error('Hero model could not load',err);toast('Hauptfigur konnte nicht geladen werden – Platzhalter bleibt sichtbar')}
+  result.meshes.forEach(m=>{if(m!==root&&m.getTotalVertices()>0)addShadow(m)});
+  const groups=result.animationGroups||[];
+  const idle=groups.find(g=>/idle/i.test(g.name));
+  const walk=groups.find(g=>/walk/i.test(g.name));
+  const run=groups.find(g=>/run/i.test(g.name));
+  const attack=groups.find(g=>/attack|slash|sword|punch/i.test(g.name));
+  playerAnimations={idle,walk,run};modelAttackGroup=attack;
+  if(idle){idle.start(true);locomotion='idle'}
+  toast('Humanoides 3D-Modell geladen');
+ }catch(err){console.error('Humanoid model could not load',err);toast('3D-Modell konnte nicht geladen werden – Platzhalter bleibt sichtbar')}
 }
 loadHumanoid();
-function playAttackAnimation(){attackStart=performance.now();attackUntil=attackStart+1350;if(modelAttackGroup){modelAttackGroup.start(false,3.2,modelAttackGroup.from,modelAttackGroup.to,false)}else if(playerModel){playerModel.rotation.x=-.12;setTimeout(()=>{if(playerModel)playerModel.rotation.x=0},180)}toast('Wuchtschlag')}
+function playAttackAnimation(){attackStart=performance.now();attackUntil=attackStart+650;if(modelAttackGroup){modelAttackGroup.start(false,1,modelAttackGroup.from,modelAttackGroup.to,false)}else if(playerModel){playerModel.rotation.x=-.12;setTimeout(()=>{if(playerModel)playerModel.rotation.x=0},180)}toast('Wuchtschlag')}
 
 const gearDefs=[['helm','Kopf','Eisenhelm'],['shoulders','Schultern','Eisenschultern'],['chest','Brust','Eisenbrustplatte'],['gloves','Hände','Eisenhandschuhe'],['pants','Beine','Beinschienen'],['boots','Füße','Eisenstiefel']];
 const equipped={helm:false,shoulders:false,chest:false,gloves:false,pants:false,boots:false};
 const gearMeshes={};
 const iron=mat('equipment iron','#778386',.3),trim=mat('equipment trim','#b18a4a',.35);
 function gearBox(parent,name,w,h,d,x,y,z,material){const m=BABYLON.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.parent=parent;m.position.set(x,y,z);m.material=material;return m}
-function makeGear(id){const n=new BABYLON.TransformNode('gear-'+id,scene);n.parent=player;gearMeshes[id]=n;n.setEnabled(false)}
+function makeGear(id){const n=new BABYLON.TransformNode('gear-'+id,scene);n.parent=player;gearMeshes[id]=n;
+if(id==='helm'){const m=BABYLON.MeshBuilder.CreateSphere('helmet',{diameter:.62,segments:12},scene);m.parent=n;m.position.y=1.8;m.material=iron;gearBox(n,'visor',.5,.12,.42,0,1.7,.22,trim)}
+if(id==='shoulders'){[-1,1].forEach(s=>{const m=BABYLON.MeshBuilder.CreateSphere('pauldron',{diameter:.5,segments:12},scene);m.parent=n;m.position.set(s*.48,1.48,0);m.material=iron})}
+if(id==='chest'){gearBox(n,'breastplate',.88,.75,.35,0,1.2,0,iron);gearBox(n,'breastplate trim',.9,.06,.37,0,1.55,0,trim)}
+if(id==='gloves'){[-1,1].forEach(s=>gearBox(n,'gauntlet',.24,.32,.25,s*.58,.9,0,iron))}
+if(id==='pants'){[-1,1].forEach(s=>gearBox(n,'leg armor',.32,.68,.32,s*.22,.48,0,iron))}
+if(id==='boots'){[-1,1].forEach(s=>gearBox(n,'boot',.34,.3,.5,s*.22,.14,.06,trim))}n.setEnabled(false)}
 gearDefs.forEach(g=>makeGear(g[0]));
-function renderGear(){const grid=document.getElementById('gearGrid');grid.innerHTML='';gearDefs.forEach(g=>{const b=document.createElement('button');b.className='gear'+(equipped[g[0]]?' equipped':'');b.innerHTML='<b>'+g[1]+'</b><span>'+(equipped[g[0]]?'✓ '+g[2]:'— Nicht angelegt')+'</span>';b.disabled=true;b.title='Passendes modulares 3D-Rüstungsteil folgt';grid.appendChild(b)})}
+function renderGear(){const grid=document.getElementById('gearGrid');grid.innerHTML='';gearDefs.forEach(g=>{const b=document.createElement('button');b.className='gear'+(equipped[g[0]]?' equipped':'');b.innerHTML='<b>'+g[1]+'</b><span>'+(equipped[g[0]]?'✓ '+g[2]:'— Nicht angelegt')+'</span>';b.onclick=()=>{equipped[g[0]]=!equipped[g[0]];gearMeshes[g[0]].setEnabled(equipped[g[0]]);renderGear();toast(g[1]+(equipped[g[0]]?' angelegt':' abgelegt'))};grid.appendChild(b)})}
 function toggleInventory(){document.getElementById('inventory').classList.toggle('open')}
 document.getElementById('closeInventory').onclick=toggleInventory;renderGear();
 function createWolf(x,z){let root=new BABYLON.TransformNode('wolf',scene);root.position.set(x,0,z);let torso=sphere('wolf torso',root,1,wolfFur,0,.85,0);torso.scaling.set(1.45,.72,.68);let chest=sphere('wolf chest',root,.78,wolfDark,0,.9,.48);chest.scaling.set(.9,1.1,.8);let head=sphere('wolf head',root,.65,wolfFur,0,1.15,.85);head.scaling.set(1,.8,1.1);let muzzle=sphere('wolf muzzle',root,.3,wolfDark,0,1.04,1.2);muzzle.scaling.set(1,.65,1.25);for(let s of [-1,1]){let ear=BABYLON.MeshBuilder.CreateCylinder('wolf ear',{height:.36,diameterTop:.02,diameterBottom:.2,tessellation:5},scene);ear.parent=root;ear.position.set(s*.22,1.52,.82);ear.material=wolfDark;sphere('wolf eye',root,.075,eye,s*.25,1.24,1.05);let leg=box('wolf leg',root,.19,.72,.2,wolfDark,s*.42,.4,.35);leg.rotation.x=-.12;let leg2=box('wolf leg',root,.19,.72,.2,wolfDark,s*.42,.4,-.38);leg2.rotation.x=.12}let tail=BABYLON.MeshBuilder.CreateCylinder('wolf tail',{height:.85,diameterTop:.05,diameterBottom:.18,tessellation:7},scene);tail.parent=root;tail.position.set(0,1.0,-.8);tail.rotation.x=-1.05;tail.material=wolfDark;[torso,chest,head,muzzle].forEach(addShadow);const wolf={root,hp:100,maxHp:100,alive:true,attack:0,walk:0,ring:null};const ring=BABYLON.MeshBuilder.CreateTorus('target ring',{diameter:2.05,thickness:.045,tessellation:64},scene);ring.parent=root;ring.position.y=.045;ring.rotation.x=Math.PI/2;ring.material=new BABYLON.StandardMaterial('subtle target ring',scene);ring.material.diffuseColor=new BABYLON.Color3(.72,.79,.53);ring.material.emissiveColor=new BABYLON.Color3(.18,.22,.11);ring.material.alpha=.68;ring.isVisible=false;wolf.ring=ring;[torso,chest,head,muzzle].forEach(m=>m.metadata={wolfRef:wolf});return wolf}
@@ -196,7 +163,7 @@ if(wolves.every(w=>!w.alive)&&now-lastRespawn>respawnDelay){
  for(let i=0;i<2;i++){const p=spots[Math.floor(Math.random()*spots.length)];wolves.push(createWolf(p[0]+(Math.random()-.5)*2,p[1]+(Math.random()-.5)*2))}
  lastRespawn=now;toast('Neue Waldwölfe sind im Gebiet aufgetaucht!');
 }
-if(playerModel){const next=now<attackUntil?null:(locomotion==='idle'?playerAnimations.idle:(locomotion==='run'?playerAnimations.run:playerAnimations.walk));if(next&&!next.isPlaying){Object.values(playerAnimations).filter(Boolean).forEach(g=>{if(g!==next&&g.isPlaying)g.stop()});next.start(true)}}
+if(playerModel){const next=locomotion==='idle'?playerAnimations.idle:(locomotion==='run'?playerAnimations.run:playerAnimations.walk);if(next&&!next.isPlaying){Object.values(playerAnimations).filter(Boolean).forEach(g=>{if(g!==next)g.stop()});next.start(true)}}
 wolves.forEach(w=>{if(!w.alive)return;let delta=player.position.subtract(w.root.position);delta.y=0;let dist=delta.length();if(dist<12&&dist>1.45){delta.normalize();w.root.position.addInPlace(delta.scale(1.55*dt));w.root.rotation.y=Math.atan2(delta.x,delta.z)}else if(dist<=1.45&&now-w.attack>1450){w.attack=now;playerHp=Math.max(0,playerHp-7);document.getElementById('hpbar').style.width=playerHp+'%';toast('Du wirst getroffen!');if(playerHp<=0){playerHp=100;player.position.set(0,terrainHeight(0,0),0);toast('Du bist gefallen – zurück zum Start')}}});updateTarget()});
 engine.runRenderLoop(()=>scene.render());window.addEventListener('resize',()=>engine.resize());
 })();
